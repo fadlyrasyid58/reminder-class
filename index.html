@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Info Kelas Besok - XI TAV A</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .fade-in { animation: fadeIn 0.25s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 fade-in">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-800">Konfirmasi</h3>
+            </div>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6">Apakah Anda yakin?</p>
+            <div class="flex justify-end gap-2">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal</button>
+                <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Login Ketua Kelas -->
+    <div id="login-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-800">Login Ketua Kelas</h3>
+                        <p class="text-xs text-slate-500">Masuk untuk mengelola info kelas</p>
+                    </div>
+                </div>
+                <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form id="login-form" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Email Ketua Kelas</label>
+                    <input type="email" id="login-email" required placeholder="ketua@kelas.sch.id" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Password</label>
+                    <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <p id="login-error" class="text-xs text-red-600 hidden"></p>
+                <button type="submit" id="btn-login-submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 rounded-xl transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>Masuk</span>
+                </button>
+            </form>
+            <div class="mt-4 pt-3 border-t border-slate-100 text-center">
+                <p class="text-[11px] text-slate-400">Hanya Ketua Kelas yang memiliki akun untuk mengubah data.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5 cursor-pointer" onclick="switchMode('siswa')">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white flex items-center justify-center shadow-sm">
+                    <i class="fa-solid fa-graduation-cap text-base sm:text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-slate-800 text-sm sm:text-base leading-tight">Info Kelas Besok</h1>
+                    <div class="flex items-center gap-1.5">
+                        <p id="header-kelas-label" class="text-[11px] text-slate-500 font-medium">XI - TAV A</p>
+                        <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-emerald-500" title="Tersinkronisasi real-time"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mode Toggle -->
+            <div class="flex items-center gap-2">
+                <button id="btn-mode-siswa" onclick="switchMode('siswa')" class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-brand-50 text-brand-700 border border-brand-200">
+                    <i class="fa-solid fa-eye"></i>
+                    <span class="hidden sm:inline">Info Besok</span>
+                </button>
+                <button id="btn-mode-admin" onclick="requestAdminMode()" class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span id="btn-admin-label">Ketua Kelas</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =========================================================
+         VIEW 1: TAMPILAN SISWA (PUBLIK / READ-ONLY)
+         ========================================================= -->
+    <main id="view-siswa" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 fade-in">
+
+        <!-- Hero Date Banner -->
+        <section class="bg-gradient-to-r from-brand-600 via-brand-700 to-indigo-700 rounded-3xl p-5 sm:p-7 text-white shadow-lg shadow-brand-200/60 relative overflow-hidden">
+            <div class="absolute -right-10 -top-10 w-44 h-44 bg-white/10 rounded-full blur-2xl pointer-events-none"></div>
+            <div class="absolute right-20 -bottom-12 w-36 h-36 bg-indigo-400/20 rounded-full blur-xl pointer-events-none"></div>
+
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <span id="siswa-relative-badge" class="bg-white/20 backdrop-blur-xs text-white text-xs font-semibold px-3 py-1 rounded-full">Besok</span>
+                        <span id="siswa-override-indicator" class="hidden bg-amber-400 text-slate-900 text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
+                            <i class="fa-solid fa-bolt"></i> Jadwal Khusus Diubah
+                        </span>
+                    </div>
+                    <h2 id="siswa-date-heading" class="text-2xl sm:text-3xl font-extrabold tracking-tight">Persiapan untuk Besok</h2>
+                    <p id="siswa-date-sub" class="text-brand-100 text-sm mt-1">Memuat tanggal...</p>
+                </div>
+
+                <!-- Date Navigation Controls -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex items-center bg-white/15 backdrop-blur-xs rounded-2xl p-1 border border-white/20">
+                        <button onclick="shiftViewDate(-1)" class="w-9 h-9 rounded-xl hover:bg-white/20 transition flex items-center justify-center" title="Hari Sebelumnya">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <input type="date" id="siswa-date-picker" onchange="onDatePickerChange(this.value)" class="bg-transparent text-white text-xs sm:text-sm font-semibold px-2 focus:outline-none cursor-pointer [color-scheme:dark]">
+                        <button onclick="shiftViewDate(1)" class="w-9 h-9 rounded-xl hover:bg-white/20 transition flex items-center justify-center" title="Hari Berikutnya">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                    <button onclick="goToTomorrow()" class="bg-white text-brand-700 hover:bg-brand-50 font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-2xl transition shadow-xs">
+                        Kembali ke Besok
+                    </button>
+                    <button onclick="copyWhatsAppSummary()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-2xl transition shadow-xs flex items-center gap-2">
+                        <i class="fa-brands fa-whatsapp text-base"></i>
+                        <span>Salin Info WA</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Weekend Notice -->
+        <div id="weekend-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-umbrella-beach text-lg"></i>
+                </div>
+                <div>
+                    <h3 id="weekend-title" class="font-bold text-amber-900">Besok Hari Libur Akhir Pekan!</h3>
+                    <p class="text-xs sm:text-sm text-amber-700 mt-0.5">Tidak ada jadwal pelajaran reguler. Kamu bisa langsung cek persiapan untuk hari Senin.</p>
+                </div>
+            </div>
+            <button onclick="goToNextSchoolDay()" class="bg-amber-500 hover:bg-amber-600 text-white font-semibold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition shrink-0 flex items-center justify-center gap-2">
+                <span>Lihat Hari Senin</span>
+                <i class="fa-solid fa-arrow-right"></i>
+            </button>
+        </div>
+
+        <!-- Quick Info Bar -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-shirt text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Seragam</p>
+                    <p id="siswa-seragam" class="font-bold text-slate-800 text-sm truncate">-</p>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-list-check text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">PR Dikumpulkan</p>
+                    <p class="font-bold text-slate-800 text-sm"><span id="siswa-pr-count">0</span> Tugas</p>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex items-center gap-3.5 sm:col-span-2 lg:col-span-1">
+                <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-broom text-lg"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Petugas Piket</p>
+                    <p id="siswa-piket-summary" class="font-bold text-slate-800 text-sm truncate">-</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Left Column (2/3) -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- PR Dikumpulkan -->
+                <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-bell"></i>
+                            </span>
+                            <span>Tugas / PR Dikumpulkan Tanggal Ini</span>
+                        </h3>
+                        <span id="badge-pr-besok" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 Tugas</span>
+                    </div>
+                    <div id="siswa-pr-list" class="space-y-3"></div>
+                </section>
+
+                <!-- Jadwal Pelajaran -->
+                <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                            <span class="w-8 h-8 rounded-lg bg-brand-100 text-brand-600 flex items-center justify-center text-sm">
+                                <i class="fa-solid fa-calendar-day"></i>
+                            </span>
+                            <span>Jadwal Pelajaran & KBM</span>
+                        </h3>
+                        <span id="siswa-jadwal-status-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Jadwal Normal</span>
+                    </div>
+                    <div id="siswa-jadwal-note" class="hidden mb-4 bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm p-3 rounded-xl flex items-start gap-2">
+                        <i class="fa-solid fa-circle-info mt-0.5 text-amber-600"></i>
+                        <span id="siswa-jadwal-note-text"></span>
+                    </div>
+                    <div id="siswa-jadwal-list" class="space-y-2.5"></div>
+                </section>
+            </div>
+
+            <!-- Right Column (1/3) -->
+            <div class="space-y-6">
+                <!-- Pengumuman & Notice -->
+                <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2 mb-4">
+                        <span class="w-8 h-8 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-bullhorn"></i>
+                        </span>
+                        <span>Pengumuman & Notice</span>
+                    </h3>
+                    <div id="siswa-pengumuman-list" class="space-y-2.5"></div>
+                </section>
+
+                <!-- Jadwal Piket -->
+                <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2 mb-3">
+                        <span class="w-8 h-8 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-broom"></i>
+                        </span>
+                        <span>Jadwal Piket</span>
+                    </h3>
+                    <div class="mb-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold p-2.5 rounded-xl flex items-start gap-2">
+                        <i class="fa-solid fa-utensils mt-0.5 text-rose-600"></i>
+                        <span>MBG diambil dan dikembalikan yang bertugas piket!!</span>
+                    </div>
+                    <div id="siswa-piket-list" class="space-y-2"></div>
+                </section>
+            </div>
+        </div>
+
+        <!-- Ringkasan PR Mendatang -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+            <div class="mb-4">
+                <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center text-sm">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                    </span>
+                    <span>PR Mendatang (14 Hari ke Depan)</span>
+                </h3>
+                <p class="text-xs text-slate-500 mt-1">Tugas otomatis muncul di bagian "Tugas / PR Dikumpulkan" satu hari sebelum tanggal pengumpulan (H-1).</p>
+            </div>
+            <div id="siswa-upcoming-pr-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </section>
+    </main>
+    <!-- =========================================================
+         VIEW 2: MODE KETUA KELAS (ADMIN - TERLINDUNGI LOGIN)
+         ========================================================= -->
+    <main id="view-admin" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6 fade-in">
+
+        <!-- Admin Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs">
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-user-shield text-brand-600"></i>
+                    <span>Panel Ketua Kelas</span>
+                </h2>
+                <p id="admin-user-email" class="text-xs sm:text-sm text-slate-500 mt-0.5">Kelola PR mingguan, jadwal khusus besok, piket, seragam, dan pengumuman kelas.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="switchMode('siswa')" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shrink-0">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Lihat Tampilan Siswa</span>
+                </button>
+                <button onclick="handleLogout()" class="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition flex items-center gap-1.5 shrink-0">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Admin Sub-Tabs -->
+        <div class="flex overflow-x-auto gap-2 pb-1">
+            <button data-admintab="pr" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-brand-600 text-white">
+                <i class="fa-solid fa-book mr-1.5"></i>Kelola PR (H-1)
+            </button>
+            <button data-admintab="override" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">
+                <i class="fa-solid fa-bolt mr-1.5"></i>Ubah Jadwal Besok
+            </button>
+            <button data-admintab="pengumuman" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">
+                <i class="fa-solid fa-bullhorn mr-1.5"></i>Pengumuman & Notice
+            </button>
+            <button data-admintab="jadwal" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">
+                <i class="fa-solid fa-calendar-week mr-1.5"></i>Jadwal Tetap & Piket
+            </button>
+            <button data-admintab="pengaturan" class="admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-white border border-slate-200 text-slate-600 hover:bg-slate-50">
+                <i class="fa-solid fa-gear mr-1.5"></i>Pengaturan
+            </button>
+        </div>
+
+        <!-- ADMIN TAB 1: KELOLA PR -->
+        <section id="admintab-pr" class="admin-tab-content space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+                <h3 id="form-pr-title" class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-brand-600"></i>
+                    Tambah PR / Tugas Baru
+                </h3>
+                <form id="form-pr" class="space-y-4">
+                    <input type="hidden" id="pr-edit-id">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Mata Pelajaran *</label>
+                            <select id="pr-mapel" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Tanggal Dikumpulkan (Deadline) *</label>
+                            <input type="date" id="pr-deadline" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Prioritas</label>
+                            <select id="pr-prioritas" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="Tinggi">Tinggi (Wajib / Nilai Besar)</option>
+                                <option value="Sedang" selected>Sedang</option>
+                                <option value="Rendah">Rendah</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="bg-brand-50 border border-brand-100 rounded-xl p-3 flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-semibold text-brand-800 mr-1"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Pintasan Tanggal:</span>
+                        <button type="button" onclick="setSmartDeadline('besok')" class="text-xs font-medium bg-white hover:bg-brand-100 text-brand-700 border border-brand-200 px-3 py-1.5 rounded-lg transition">Besok</button>
+                        <button type="button" onclick="setSmartDeadline('berikutnya')" class="text-xs font-medium bg-white hover:bg-brand-100 text-brand-700 border border-brand-200 px-3 py-1.5 rounded-lg transition">Pertemuan Berikutnya</button>
+                        <button type="button" onclick="setSmartDeadline('minggudepan')" class="text-xs font-medium bg-brand-600 hover:bg-brand-700 text-white px-3 py-1.5 rounded-lg transition shadow-xs">Minggu Depan (Sesuai Jadwal Mapel)</button>
+                        <span id="pr-preview-h1" class="text-[11px] text-brand-700 font-medium ml-auto"></span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Deskripsi / Instruksi Tugas *</label>
+                        <textarea id="pr-deskripsi" rows="2" required placeholder="Contoh: Kerjakan LKS Matematika halaman 45 nomor 1–10." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <button type="button" id="btn-cancel-edit-pr" onclick="resetPrForm()" class="hidden px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Batal Edit</button>
+                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition flex items-center gap-2">
+                            <i class="fa-solid fa-save"></i>
+                            <span id="btn-submit-pr-text">Simpan PR</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-bold text-slate-800">Daftar Semua PR</h3>
+                    <span id="admin-pr-total" class="text-xs font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">0 PR</span>
+                </div>
+                <div id="admin-pr-list" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- ADMIN TAB 2: OVERRIDE JADWAL KHUSUS -->
+        <section id="admintab-override" class="admin-tab-content hidden space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-bolt text-amber-500"></i>
+                            Ubah Jadwal Khusus untuk Tanggal Tertentu
+                        </h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Perubahan di sini <b>hanya berlaku untuk tanggal yang dipilih</b> dan tidak merusak jadwal tetap mingguan.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="date" id="override-date" onchange="loadOverrideEditor()" class="px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <button onclick="setOverrideToNextSchoolDay()" class="text-xs font-semibold bg-brand-50 text-brand-700 hover:bg-brand-100 border border-brand-200 px-3 py-2 rounded-xl transition whitespace-nowrap">Besok/Senin</button>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 pt-4">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Catatan Khusus Hari Itu (Opsional)</label>
+                    <input type="text" id="override-note" placeholder="Contoh: Jam ke-2 guru rapat, siswa mengerjakan tugas mandiri." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+
+                <div id="override-list" class="space-y-2.5"></div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                    <button onclick="addOverrideRow()" class="text-xs sm:text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-4 py-2 rounded-xl transition">
+                        <i class="fa-solid fa-plus mr-1"></i> Tambah Baris Mapel
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button onclick="resetOverrideDate()" class="text-xs sm:text-sm font-semibold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 px-4 py-2 rounded-xl transition">
+                            <i class="fa-solid fa-rotate-left mr-1"></i> Kembalikan Normal
+                        </button>
+                        <button onclick="saveOverride()" class="text-xs sm:text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 px-5 py-2 rounded-xl transition shadow-xs">
+                            <i class="fa-solid fa-save mr-1"></i> Simpan Perubahan
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ADMIN TAB 3: PENGUMUMAN & NOTICE -->
+        <section id="admintab-pengumuman" class="admin-tab-content hidden space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+                <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-bullhorn text-rose-500"></i>
+                    Tambah Pengumuman / Catatan Perlengkapan
+                </h3>
+                <form id="form-pengumuman" class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Judul *</label>
+                            <input type="text" id="pengumuman-judul" required placeholder="Contoh: Bawa Alat Praktek" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Berlaku Untuk</label>
+                            <select id="pengumuman-tipe" onchange="togglePengumumanDate()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="semua">Semua Hari (Pengumuman Umum)</option>
+                                <option value="tanggal">Tanggal Tertentu Saja</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="pengumuman-date-wrap" class="hidden">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Pilih Tanggal</label>
+                        <input type="date" id="pengumuman-tanggal" class="w-full sm:w-64 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Isi Pesan *</label>
+                        <textarea id="pengumuman-isi" rows="2" required placeholder="Tulis detail info yang perlu diingat teman sekelas..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm px-5 py-2.5 rounded-xl transition">
+                            <i class="fa-solid fa-paper-plane mr-1.5"></i> Simpan Pengumuman
+                        </button>
+                    </div>
+                </form>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5">
+                <h3 class="font-bold text-slate-800 mb-4">Daftar Pengumuman Aktif</h3>
+                <div id="admin-pengumuman-list" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- ADMIN TAB 4: JADWAL TETAP & PIKET -->
+        <section id="admintab-jadwal" class="admin-tab-content hidden space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h3 class="font-bold text-slate-800">Edit Jadwal Tetap, Piket & Seragam</h3>
+                    <select id="admin-hari-select" onchange="renderAdminJadwalEditor()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="Senin">Senin</option>
+                        <option value="Selasa">Selasa</option>
+                        <option value="Rabu">Rabu</option>
+                        <option value="Kamis">Kamis</option>
+                        <option value="Jumat">Jumat</option>
+                    </select>
+                </div>
+
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-100">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Aturan Seragam Hari Ini</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="admin-seragam-input" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <button onclick="saveAdminSeragam()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-xl transition">Simpan</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
+                    <div>
+                        <h4 class="font-bold text-sm text-slate-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-book text-brand-600"></i> Mata Pelajaran Reguler
+                        </h4>
+                        <div id="admin-reguler-list" class="space-y-2 mb-3"></div>
+                        <form onsubmit="addAdminReguler(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input type="text" id="reg-jam" placeholder="Jam (07.00-07.40)" required class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <input type="text" id="reg-mapel" placeholder="Mata Pelajaran" required class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <input type="text" id="reg-guru" placeholder="Keterangan" class="px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <button type="submit" class="sm:col-span-3 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold py-2 rounded-xl transition">
+                                <i class="fa-solid fa-plus mr-1"></i> Tambah Mapel
+                            </button>
+                        </form>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-slate-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-broom text-sky-600"></i> Petugas Piket
+                        </h4>
+                        <div id="admin-piket-list" class="space-y-2 mb-3"></div>
+                        <form onsubmit="addAdminPiket(event)" class="flex gap-2">
+                            <input type="text" id="reg-piket" placeholder="Nama siswa..." required class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <button type="submit" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ADMIN TAB 5: PENGATURAN -->
+        <section id="admintab-pengaturan" class="admin-tab-content hidden space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-5 max-w-xl">
+                <div>
+                    <h3 class="font-bold text-slate-800 mb-1">Identitas Kelas & Akun</h3>
+                    <p class="text-xs text-slate-500">Semua perubahan tersimpan otomatis di Cloud Database dan langsung muncul di HP semua siswa.</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Nama Kelas</label>
+                    <input type="text" id="set-nama-kelas" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                                        <button onclick="resetAllSampleData()" class="text-xs font-semibold text-red-600 hover:bg-red-50 px-3 py-2 rounded-xl transition">
+                        Reset Data ke Bawaan XI-TAV A
+                    </button>
+                    <button onclick="saveSettings()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition">
+                        Simpan Pengaturan
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Hidden textarea for reliable clipboard copy -->
+    <textarea id="copy-helper" class="fixed -left-[9999px] opacity-0" aria-hidden="true"></textarea>
+
+    <!-- =========================================================
+         SCRIPT UTAMA + FIREBASE (AUTH & FIRESTORE REAL-TIME)
+         ========================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            signInWithCustomToken,
+            signInAnonymously,
+            signInWithEmailAndPassword,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = 'info-kelas-xi-tav-a';
+        const firebaseConfig = {
+            apiKey: "AIzaSyCt8Ysykq9fnSLgzejiNrDsG-CPCV9twKY",
+            authDomain: "reminder-tava.firebaseapp.com",
+            projectId: "reminder-tava",
+            storageBucket: "reminder-tava.firebasestorage.app",
+            messagingSenderId: "1029671249785",
+            appId: "1:1029671249785:web:a82bdab0919a11ddba31a8",
+            measurementId: "G-PQKJYTNB02"
+        };
+
+        let app, auth, db, dataDocRef;
+        let currentUser = null;
+        let isAdminLoggedIn = false;
+
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+            dataDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'kelasData', 'main');
+        } catch (err) {
+            console.error('Firebase init error:', err);
+        }
+
+        /* 1. HELPERS TANGGAL */
+        const HARI_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+        const HARI_SEKOLAH = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+
+        function toDateStr(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+        function parseDateStr(str) {
+            const [y, m, d] = str.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+        function addDays(dateStr, days) {
+            const d = parseDateStr(dateStr);
+            d.setDate(d.getDate() + days);
+            return toDateStr(d);
+        }
+        function getTodayStr() { return toDateStr(new Date()); }
+        function getTomorrowStr() { return addDays(getTodayStr(), 1); }
+        function getHariName(dateStr) { return HARI_NAMES[parseDateStr(dateStr).getDay()]; }
+        function formatTanggalLengkap(dateStr) {
+            return parseDateStr(dateStr).toLocaleDateString('id-ID', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+        }
+        function formatTanggalSingkat(dateStr) {
+            return parseDateStr(dateStr).toLocaleDateString('id-ID', {
+                weekday: 'short', day: 'numeric', month: 'short'
+            });
+        }
+        function getNextSchoolDateStr(fromDateStr) {
+            let cur = fromDateStr;
+            for (let i = 0; i < 7; i++) {
+                const day = parseDateStr(cur).getDay();
+                if (day >= 1 && day <= 5) return cur;
+                cur = addDays(cur, 1);
+            }
+            return fromDateStr;
+        }
+
+        /* 2. DEFAULT DATA XI - TAV A */
+        function createDefaultData() {
+            return {
+                settings: { namaKelas: 'XI - TAV A' },
+                seragam: {
+                    Senin: 'Putih-Abu (OSIS Lengkap + Topi)',
+                    Selasa: 'Putih-Abu (OSIS)',
+                    Rabu: 'Seragam Pramuka Lengkap',
+                    Kamis: 'Seragam Batik Sekolah',
+                    Jumat: 'Pramuka Lengkap'
+                },
+                jadwalTetap: {
+                    Senin: [
+                        { jam: '07.00 - 07.40', mapel: 'Upacara', guru: 'Lapangan' },
+                        { jam: '07.40 - 09.40', mapel: 'KIK', guru: 'KBM' },
+                        { jam: '09.40 - 09.55', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '09.55 - 10.35', mapel: 'BK', guru: 'KBM' },
+                        { jam: '10.35 - 11.55', mapel: 'PIL', guru: 'KBM' },
+                        { jam: '11.55 - 12.35', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '12.35 - 15.15', mapel: 'PAI', guru: 'KBM' }
+                    ],
+                    Selasa: [
+                        { jam: '07.00 - 07.40', mapel: 'Kokulikuler', guru: 'Kegiatan' },
+                        { jam: '07.40 - 09.40', mapel: 'PRE', guru: 'KBM' },
+                        { jam: '09.40 - 09.55', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '09.55 - 10.35', mapel: 'PRE', guru: 'KBM' },
+                        { jam: '10.35 - 11.55', mapel: 'PISAV', guru: 'KBM' },
+                        { jam: '11.55 - 12.35', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '12.35 - 13.55', mapel: 'PISAV', guru: 'KBM' },
+                        { jam: '13.55 - 15.15', mapel: 'PPKn', guru: 'KBM' }
+                    ],
+                    Rabu: [
+                        { jam: '07.00 - 07.40', mapel: 'Literasi', guru: 'Kegiatan' },
+                        { jam: '07.40 - 09.40', mapel: 'PRTV', guru: 'KBM' },
+                        { jam: '09.40 - 09.55', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '09.55 - 10.35', mapel: 'PRTV', guru: 'KBM' },
+                        { jam: '10.35 - 11.55', mapel: 'P3AV', guru: 'KBM' },
+                        { jam: '11.55 - 12.35', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '12.35 - 13.55', mapel: 'PAM', guru: 'KBM' },
+                        { jam: '13.55 - 15.15', mapel: 'PAM', guru: 'KBM' }
+                    ],
+                    Kamis: [
+                        { jam: '07.00 - 07.40', mapel: 'Kokulikuler', guru: 'Kegiatan' },
+                        { jam: '07.40 - 09.00', mapel: 'PJOK', guru: 'KBM' },
+                        { jam: '09.00 - 09.40', mapel: 'Bahasa Jawa', guru: 'KBM' },
+                        { jam: '09.40 - 09.55', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '09.55 - 10.35', mapel: 'Bahasa Jawa', guru: 'KBM' },
+                        { jam: '10.35 - 11.15', mapel: 'Sejarah', guru: 'KBM' },
+                        { jam: '11.15 - 11.55', mapel: 'Matematika', guru: 'KBM' },
+                        { jam: '11.55 - 12.35', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '12.35 - 13.15', mapel: 'Matematika', guru: 'KBM' },
+                        { jam: '13.15 - 15.15', mapel: 'Bahasa Inggris', guru: 'KBM' }
+                    ],
+                    Jumat: [
+                        { jam: '07.00 - 08.20', mapel: 'Apel', guru: 'Kegiatan' },
+                        { jam: '08.20 - 09.40', mapel: 'Bahasa Indonesia', guru: 'KBM' },
+                        { jam: '09.40 - 10.10', mapel: 'Istirahat', guru: 'Istirahat' },
+                        { jam: '10.10 - 11.30', mapel: 'PKK', guru: 'KBM' },
+                        { jam: '11.30 - Selesai', mapel: "Sholat Jum'at", guru: 'Ibadah' }
+                    ]
+                },
+                piket: {
+                    Senin: ['Aan', 'Ahmad Ridho', 'Alvian', 'Alvida', 'Alvino', 'Amelia', 'Andika'],
+                    Selasa: ['Arga', 'Azriel', 'Bellina', 'Danang', 'Delfin', 'Dzaki', 'Gadis'],
+                    Rabu: ['Gishella', 'Gracia', 'Khadafi', 'Galang', 'Alif', 'Rasyid', 'Naura'],
+                    Kamis: ['Oktavian', 'Pratiwi', 'Putri', 'Rafly', 'Ragil Hanif', 'Rania', 'Risky H'],
+                    Jumat: ['Rizky Syafaludin Raya', 'Sherly Fara Dea Estianti', 'Sheilly Ika Lestyaningrum', 'Susilo Pujiantoro', 'Vito Lagara', 'Yoga Rizky Ad', 'Zahra']
+                },
+                overrides: {},
+                pr: [
+                    { id: 'pr1', mapel: 'Bahasa Indonesia', deskripsi: 'Membuat vlog', deadline: getNextSchoolDateStr(getTomorrowStr()), prioritas: 'Sedang', selesai: false }
+                ],
+                pengumuman: [
+                    { id: 'pg1', judul: 'Catatan Petugas Piket (MBG)', isi: 'MBG diambil dan dikembalikan oleh yang bertugas piket pada hari tersebut!!', tipe: 'semua', tanggal: '' },
+                    { id: 'pg2', judul: 'Notice', isi: "See the good in yourself and in others. Everything's better when we're together.", tipe: 'semua', tanggal: '' }
+                ]
+            };
+        }
+
+        let appData = createDefaultData();
+        let currentViewDate = getTomorrowStr();
+        let overrideDraftItems = [];
+
+        async function saveData() {
+            renderSiswaView();
+            if (!auth?.currentUser || !dataDocRef) {
+                showToast('Perubahan disimpan secara lokal (Firebase belum aktif).', 'info');
+                return;
+            }
+            try {
+                await setDoc(dataDocRef, appData);
+                document.getElementById('sync-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+            } catch (e) {
+                console.error('Gagal simpan ke Firestore:', e);
+                document.getElementById('sync-status-dot').className = 'w-2 h-2 rounded-full bg-amber-500';
+                showToast('Gagal sinkronisasi ke cloud. Pastikan Anda sudah login.', 'error');
+            }
+        }
+
+        function escapeHTML(str) {
+            return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        /* 3. FIREBASE AUTH & REAL-TIME SYNC */
+        async function initFirebaseFlow() {
+            if (!auth || !db) { renderSiswaView(); return; }
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) { console.error('Auth init error:', err); }
+
+            onAuthStateChanged(auth, async (user) => {
+                currentUser = user;
+                isAdminLoggedIn = Boolean(user && !user.isAnonymous);
+                document.getElementById('btn-admin-label').textContent = isAdminLoggedIn ? 'Panel Ketua' : 'Ketua Kelas';
+                if (isAdminLoggedIn) {
+                    document.getElementById('admin-user-email').textContent = `Login sebagai: ${user.email || 'Ketua Kelas'}`;
+                }
+                if (!user) return;
+                try {
+                    const snap = await getDoc(dataDocRef);
+                    if (!snap.exists()) await setDoc(dataDocRef, createDefaultData());
+                } catch (e) { console.error('Error checking default doc:', e); }
+
+                onSnapshot(dataDocRef, (snapshot) => {
+                    if (snapshot.exists()) {
+                        appData = snapshot.data();
+                        document.getElementById('sync-status-dot').className = 'w-2 h-2 rounded-full bg-emerald-500';
+                        renderSiswaView();
+                        if (!document.getElementById('view-admin').classList.contains('hidden')) refreshAdminViews();
+                    }
+                }, (error) => {
+                    console.error('Firestore onSnapshot error:', error);
+                    document.getElementById('sync-status-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+                });
+            });
+        }
