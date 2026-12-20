@@ -799,3 +799,432 @@
                 });
             });
         }
+        /* 4. UI HELPERS */
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const bg = type === 'error' ? 'bg-red-600' : type === 'info' ? 'bg-slate-800' : 'bg-brand-600';
+            const icon = type === 'error' ? 'fa-circle-xmark' : type === 'info' ? 'fa-circle-info' : 'fa-circle-check';
+            el.className = `${bg} text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2.5 fade-in pointer-events-auto max-w-xs`;
+            el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHTML(msg)}</span>`;
+            c.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s ease'; setTimeout(() => el.remove(), 300); }, 2600);
+        }
+
+        function showConfirm(title, message, onOk) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            const ok = document.getElementById('confirm-ok');
+            const cancel = document.getElementById('confirm-cancel');
+            const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); ok.onclick = null; cancel.onclick = null; };
+            ok.onclick = () => { close(); onOk(); };
+            cancel.onclick = close;
+        }
+
+        function copyText(text) {
+            const h = document.getElementById('copy-helper');
+            h.value = text; h.select();
+            try { document.execCommand('copy'); showToast('Info berhasil disalin! Siap ditempel ke grup WhatsApp.'); }
+            catch (e) { showToast('Gagal menyalin teks.', 'error'); }
+        }
+
+        /* 5. MODE SWITCHING & LOGIN */
+        window.switchMode = function(mode) {
+            const viewSiswa = document.getElementById('view-siswa');
+            const viewAdmin = document.getElementById('view-admin');
+            const btnSiswa = document.getElementById('btn-mode-siswa');
+            const btnAdmin = document.getElementById('btn-mode-admin');
+            if (mode === 'admin') {
+                viewSiswa.classList.add('hidden'); viewAdmin.classList.remove('hidden');
+                btnAdmin.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-brand-600 text-white border border-brand-600';
+                btnSiswa.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200';
+                refreshAdminViews();
+            } else {
+                viewAdmin.classList.add('hidden'); viewSiswa.classList.remove('hidden');
+                btnSiswa.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-brand-50 text-brand-700 border border-brand-200';
+                btnAdmin.className = 'px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-white text-slate-600 hover:bg-slate-100 border border-slate-200';
+                renderSiswaView();
+            }
+        };
+
+        window.requestAdminMode = function() {
+            if (isAdminLoggedIn) { window.switchMode('admin'); return; }
+            const modal = document.getElementById('login-modal');
+            document.getElementById('login-error').classList.add('hidden');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            document.getElementById('login-email').focus();
+        };
+
+        window.closeLoginModal = function() {
+            const modal = document.getElementById('login-modal');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+        };
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const errEl = document.getElementById('login-error');
+            const btn = document.getElementById('btn-login-submit');
+            errEl.classList.add('hidden'); btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Memeriksa...</span>';
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                window.closeLoginModal(); window.switchMode('admin');
+                showToast('Berhasil login sebagai Ketua Kelas!');
+            } catch (err) {
+                errEl.textContent = 'Email atau password salah, atau akun belum terdaftar di Firebase Auth.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i><span>Masuk</span>';
+            }
+        });
+
+        window.handleLogout = async function() {
+            try {
+                await signOut(auth); await signInAnonymously(auth);
+                window.switchMode('siswa'); showToast('Anda telah keluar dari Mode Ketua Kelas.', 'info');
+            } catch (e) { showToast('Gagal logout.', 'error'); }
+        };
+
+        /* 6. VIEW SISWA */
+        window.shiftViewDate = function(delta) { currentViewDate = addDays(currentViewDate, delta); renderSiswaView(); };
+        window.onDatePickerChange = function(val) { if (val) { currentViewDate = val; renderSiswaView(); } };
+        window.goToTomorrow = function() { currentViewDate = getTomorrowStr(); renderSiswaView(); };
+        window.goToNextSchoolDay = function() { currentViewDate = getNextSchoolDateStr(currentViewDate); renderSiswaView(); };
+
+        function getRelativeLabel(dateStr) {
+            const today = getTodayStr();
+            if (dateStr === today) return 'Hari Ini';
+            if (dateStr === addDays(today, 1)) return 'Besok';
+            if (dateStr === addDays(today, 2)) return 'Lusa';
+            if (dateStr === addDays(today, -1)) return 'Kemarin';
+            return getHariName(dateStr);
+        }
+
+        function renderSiswaView() {
+            document.getElementById('header-kelas-label').textContent = appData.settings?.namaKelas || 'XI - TAV A';
+            document.getElementById('siswa-date-picker').value = currentViewDate;
+            const hari = getHariName(currentViewDate);
+            const rel = getRelativeLabel(currentViewDate);
+            const isWeekend = hari === 'Sabtu' || hari === 'Minggu';
+            const override = appData.overrides?.[currentViewDate];
+
+            document.getElementById('siswa-relative-badge').textContent = rel;
+            document.getElementById('siswa-date-heading').textContent = rel === 'Besok' ? `Persiapan untuk Besok: ${hari}` : (rel === hari ? `Persiapan Hari ${hari}` : `Persiapan ${rel}: ${hari}`);
+            document.getElementById('siswa-date-sub').textContent = formatTanggalLengkap(currentViewDate);
+
+            const ovInd = document.getElementById('siswa-override-indicator');
+            if (override) ovInd.classList.remove('hidden'); else ovInd.classList.add('hidden');
+
+            const wkBanner = document.getElementById('weekend-banner');
+            if (isWeekend) { wkBanner.classList.remove('hidden'); document.getElementById('weekend-title').textContent = `${rel} (${hari}) adalah Hari Libur!`; }
+            else wkBanner.classList.add('hidden');
+
+            document.getElementById('siswa-seragam').textContent = appData.seragam?.[hari] || (isWeekend ? 'Libur (Bebas)' : 'Sesuai Ketentuan');
+
+            const jadwalBadge = document.getElementById('siswa-jadwal-status-badge');
+            const jadwalNote = document.getElementById('siswa-jadwal-note');
+            const jadwalListEl = document.getElementById('siswa-jadwal-list');
+            let jadwalItems = override ? (override.items || []) : (appData.jadwalTetap?.[hari] || []);
+
+            if (override) {
+                jadwalBadge.textContent = 'Jadwal Diubah / Pengganti';
+                jadwalBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200';
+                if (override.note) { jadwalNote.classList.remove('hidden'); document.getElementById('siswa-jadwal-note-text').textContent = override.note; }
+                else jadwalNote.classList.add('hidden');
+            } else {
+                jadwalBadge.textContent = isWeekend ? 'Hari Libur' : 'Jadwal Normal';
+                jadwalBadge.className = isWeekend ? 'text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200' : 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                jadwalNote.classList.add('hidden');
+            }
+
+            jadwalListEl.innerHTML = jadwalItems.length === 0
+                ? `<div class="text-center py-8 text-slate-400"><i class="fa-solid fa-mug-hot text-3xl mb-2 text-slate-300"></i><p class="text-sm font-medium">${isWeekend ? 'Tidak ada jadwal pelajaran di akhir pekan.' : 'Belum ada jadwal pelajaran.'}</p></div>`
+                : jadwalItems.map((item, idx) => `
+                    <div class="flex items-center gap-3.5 p-3.5 rounded-xl border ${item.badge ? 'bg-amber-50/70 border-amber-200' : (item.mapel.toLowerCase().includes('istirahat') ? 'bg-slate-50/50 border-dashed border-slate-200' : 'bg-slate-50 border-slate-100')}">
+                        <div class="w-8 h-8 rounded-lg ${item.badge ? 'bg-amber-200 text-amber-800' : 'bg-brand-100 text-brand-700'} flex items-center justify-center text-xs font-bold shrink-0">${idx + 1}</div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h4 class="font-bold text-slate-800 text-sm">${escapeHTML(item.mapel)}</h4>
+                                ${item.badge ? `<span class="text-[10px] font-bold uppercase bg-amber-400 text-slate-900 px-2 py-0.5 rounded-full">${escapeHTML(item.badge)}</span>` : ''}
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">${escapeHTML(item.guru || 'Kelas')}</p>
+                        </div>
+                        <span class="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-2.5 py-1 rounded-lg shrink-0">${escapeHTML(item.jam)}</span>
+                    </div>
+                `).join('');
+
+            const prBesok = (appData.pr || []).filter(p => p.deadline === currentViewDate);
+            document.getElementById('siswa-pr-count').textContent = prBesok.length;
+            document.getElementById('badge-pr-besok').textContent = `${prBesok.length} Tugas`;
+            document.getElementById('siswa-pr-list').innerHTML = prBesok.length === 0
+                ? `<div class="text-center py-6 bg-emerald-50/60 border border-emerald-100 rounded-xl text-emerald-700"><i class="fa-solid fa-face-smile-beam text-2xl mb-1.5"></i><p class="text-sm font-semibold">Aman! Tidak ada PR yang dikumpulkan pada tanggal ini.</p></div>`
+                : prBesok.map(p => {
+                    const pColor = p.prioritas === 'Tinggi' ? 'bg-red-100 text-red-700 border-red-200' : p.prioritas === 'Sedang' ? 'bg-amber-100 text-amber-700 border-amber-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200';
+                    return `<div class="p-4 rounded-xl border ${p.selesai ? 'bg-slate-50 border-slate-200 opacity-65' : 'bg-amber-50/40 border-amber-200/80'} flex items-start gap-3"><div class="flex-1 min-w-0"><div class="flex flex-wrap items-center gap-2 mb-1"><span class="text-xs font-bold bg-brand-600 text-white px-2.5 py-0.5 rounded-full">${escapeHTML(p.mapel)}</span><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${pColor}">${escapeHTML(p.prioritas)}</span></div><p class="text-sm text-slate-700 font-medium">${escapeHTML(p.deskripsi)}</p></div></div>`;
+                }).join('');
+
+            const piketItems = appData.piket?.[hari] || [];
+            document.getElementById('siswa-piket-summary').textContent = piketItems.length ? `${piketItems.length} Siswa (${hari})` : 'Tidak ada piket';
+            document.getElementById('siswa-piket-list').innerHTML = piketItems.length === 0
+                ? `<p class="text-xs text-slate-400 italic py-3 text-center">Tidak ada jadwal piket.</p>`
+                : piketItems.map(nama => `<div class="flex items-center gap-3 p-2.5 rounded-xl bg-sky-50/70 border border-sky-100"><div class="w-8 h-8 rounded-full bg-sky-200 text-sky-800 flex items-center justify-center text-xs font-bold shrink-0">${escapeHTML(nama.charAt(0).toUpperCase())}</div><span class="text-sm font-semibold text-slate-700">${escapeHTML(nama)}</span></div>`).join('');
+
+            const relevantPg = (appData.pengumuman || []).filter(pg => pg.tipe === 'semua' || pg.tanggal === currentViewDate);
+            document.getElementById('siswa-pengumuman-list').innerHTML = relevantPg.length === 0
+                ? `<p class="text-xs text-slate-400 italic py-3 text-center">Tidak ada pengumuman khusus.</p>`
+                : relevantPg.map(pg => `<div class="p-3 rounded-xl ${pg.tipe === 'tanggal' ? 'bg-rose-50/70 border border-rose-200' : 'bg-slate-50 border border-slate-100'}"><div class="flex items-center gap-1.5 mb-1">${pg.tipe === 'tanggal' ? '<span class="text-[10px] font-bold bg-rose-500 text-white px-2 py-0.5 rounded-full">Khusus Tanggal Ini</span>' : '<span class="text-[10px] font-bold bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">Info Umum</span>'}</div><h4 class="text-sm font-bold text-slate-800">${escapeHTML(pg.judul)}</h4><p class="text-xs text-slate-600 mt-0.5 leading-relaxed">${escapeHTML(pg.isi)}</p></div>`).join('');
+
+            const todayStr = getTodayStr();
+            const limitStr = addDays(todayStr, 14);
+            const upcoming = (appData.pr || []).filter(p => p.deadline >= todayStr && p.deadline <= limitStr && !p.selesai).sort((a, b) => a.deadline.localeCompare(b.deadline));
+            document.getElementById('siswa-upcoming-pr-list').innerHTML = upcoming.length === 0
+                ? `<p class="text-sm text-slate-400 col-span-full text-center py-4">Tidak ada PR mendatang dalam 14 hari ke depan.</p>`
+                : upcoming.map(p => `<div onclick="window.jumpToDate('${p.deadline}')" class="p-4 rounded-xl bg-slate-50 hover:bg-brand-50/60 border border-slate-200/80 hover:border-brand-200 transition cursor-pointer"><div class="flex items-center justify-between gap-2 mb-1.5"><span class="text-xs font-bold text-brand-700">${escapeHTML(p.mapel)}</span><span class="text-[11px] font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-full text-slate-600">${formatTanggalSingkat(p.deadline)}</span></div><p class="text-xs text-slate-700 line-clamp-2 mb-2">${escapeHTML(p.deskripsi)}</p><p class="text-[10px] text-slate-400"><i class="fa-regular fa-bell mr-1"></i>Muncul di Info Besok: <b>${formatTanggalSingkat(addDays(p.deadline, -1))}</b></p></div>`).join('');
+        }
+
+        window.jumpToDate = function(dateStr) { currentViewDate = dateStr; renderSiswaView(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+        /* 7. SALIN INFO WA */
+        window.copyWhatsAppSummary = function() {
+            const hari = getHariName(currentViewDate);
+            const tgl = formatTanggalLengkap(currentViewDate);
+            const seragam = appData.seragam?.[hari] || 'Libur / Bebas';
+            const override = appData.overrides?.[currentViewDate];
+            const jadwalItems = override ? (override.items || []) : (appData.jadwalTetap?.[hari] || []);
+            const prList = (appData.pr || []).filter(p => p.deadline === currentViewDate);
+            const piketList = appData.piket?.[hari] || [];
+            const pgList = (appData.pengumuman || []).filter(pg => pg.tipe === 'semua' || pg.tanggal === currentViewDate);
+
+            let text = `📚 *INFO KELAS ${String(appData.settings?.namaKelas || 'XI - TAV A').toUpperCase()}*\n🗓️ *${tgl}*\n👕 Seragam: ${seragam}\n\n⏰ *JADWAL KBM${override ? ' (DIUBAH)' : ''}:*\n`;
+            if (override && override.note) text += `_Catatan: ${override.note}_\n`;
+            if (jadwalItems.length === 0) text += `- Tidak ada jadwal\n`;
+            jadwalItems.forEach((it, i) => { text += `${i + 1}. ${it.jam} : ${it.mapel}${it.badge ? ' [' + it.badge + ']' : ''}\n`; });
+            text += `\n📝 *PR / TUGAS DIKUMPULKAN:*\n`;
+            if (prList.length === 0) text += `- Tidak ada PR\n`;
+            prList.forEach(p => { text += `• *${p.mapel}*: ${p.deskripsi}\n`; });
+            if (piketList.length > 0) text += `\n🧹 *PIKET:* ${piketList.join(', ')}\n_(MBG diambil dan dikembalikan yang bertugas piket!!)_\n`;
+            if (pgList.length > 0) { text += `\n📢 *PENGUMUMAN & NOTICE:*\n`; pgList.forEach(pg => { text += `• *${pg.judul}*: ${pg.isi}\n`; }); }
+            copyText(text);
+        };
+
+        /* 8. ADMIN PANEL LOGIC */
+        document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = btn.dataset.admintab;
+                document.querySelectorAll('.admin-tab-content').forEach(el => el.classList.add('hidden'));
+                document.getElementById(`admintab-${target}`).classList.remove('hidden');
+                document.querySelectorAll('.admin-tab-btn').forEach(b => {
+                    b.className = b === btn ? 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-brand-600 text-white' : 'admin-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition bg-white border border-slate-200 text-slate-600 hover:bg-slate-50';
+                });
+                if (target === 'override') window.loadOverrideEditor();
+                if (target === 'jadwal') window.renderAdminJadwalEditor();
+                if (target === 'pengaturan') loadSettingsForm();
+            });
+        });
+
+        function getAllMapelNames() {
+            const set = new Set();
+            HARI_SEKOLAH.forEach(h => { (appData.jadwalTetap?.[h] || []).forEach(it => { if (!it.mapel.toLowerCase().includes('istirahat')) set.add(it.mapel); }); });
+            return Array.from(set).sort();
+        }
+
+        function refreshAdminViews() {
+            document.getElementById('pr-mapel').innerHTML = getAllMapelNames().map(m => `<option value="${escapeHTML(m)}">${escapeHTML(m)}</option>`).join('') + `<option value="Lainnya">Lainnya</option>`;
+            if (!document.getElementById('pr-deadline').value) document.getElementById('pr-deadline').value = getNextSchoolDateStr(getTomorrowStr());
+            updatePrH1Preview(); renderAdminPrList(); renderAdminPengumumanList();
+            if (!document.getElementById('override-date').value) document.getElementById('override-date').value = getNextSchoolDateStr(getTomorrowStr());
+        }
+
+        function findNextDateForMapel(mapelName, startFromTomorrow = true) {
+            let cur = startFromTomorrow ? getTomorrowStr() : getTodayStr();
+            for (let i = 0; i < 21; i++) {
+                const hari = getHariName(cur);
+                if ((appData.jadwalTetap?.[hari] || []).some(it => it.mapel.toLowerCase() === mapelName.toLowerCase())) return cur;
+                cur = addDays(cur, 1);
+            }
+            return getTomorrowStr();
+        }
+
+        window.setSmartDeadline = function(mode) {
+            const mapel = document.getElementById('pr-mapel').value;
+            let targetDate = getTomorrowStr();
+                        if (mode === 'berikutnya') targetDate = findNextDateForMapel(mapel, true);
+            else if (mode === 'minggudepan') targetDate = addDays(findNextDateForMapel(mapel, true), 7);
+            document.getElementById('pr-deadline').value = targetDate;
+            updatePrH1Preview(); showToast(`Tanggal diset ke ${formatTanggalSingkat(targetDate)}.`, 'info');
+        };
+
+        function updatePrH1Preview() {
+            const dl = document.getElementById('pr-deadline').value;
+            document.getElementById('pr-preview-h1').textContent = dl ? `Muncul di "Info Besok" pada: ${formatTanggalSingkat(addDays(dl, -1))}` : '';
+        }
+        document.getElementById('pr-deadline').addEventListener('change', updatePrH1Preview);
+
+        document.getElementById('form-pr').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const editId = document.getElementById('pr-edit-id').value;
+            const mapel = document.getElementById('pr-mapel').value;
+            const deadline = document.getElementById('pr-deadline').value;
+            const prioritas = document.getElementById('pr-prioritas').value;
+            const deskripsi = document.getElementById('pr-deskripsi').value.trim();
+            if (!deadline || !deskripsi) return;
+            if (!appData.pr) appData.pr = [];
+            if (editId) {
+                const item = appData.pr.find(p => p.id === editId);
+                if (item) Object.assign(item, { mapel, deadline, prioritas, deskripsi });
+                showToast('PR berhasil diperbarui!');
+            } else {
+                appData.pr.unshift({ id: 'pr_' + Date.now(), mapel, deadline, prioritas, deskripsi, selesai: false });
+                showToast(`PR ditambahkan! Muncul H-1 pada ${formatTanggalSingkat(addDays(deadline, -1))}.`);
+            }
+            await saveData(); window.resetPrForm(); renderAdminPrList();
+        });
+
+        window.resetPrForm = function() {
+            document.getElementById('form-pr').reset();
+            document.getElementById('pr-edit-id').value = '';
+            document.getElementById('form-pr-title').innerHTML = '<i class="fa-solid fa-plus-circle text-brand-600"></i> Tambah PR / Tugas Baru';
+            document.getElementById('btn-submit-pr-text').textContent = 'Simpan PR';
+            document.getElementById('btn-cancel-edit-pr').classList.add('hidden');
+            document.getElementById('pr-deadline').value = getNextSchoolDateStr(getTomorrowStr());
+            updatePrH1Preview();
+        };
+
+        window.editPr = function(id) {
+            const p = (appData.pr || []).find(x => x.id === id);
+            if (!p) return;
+            document.getElementById('pr-edit-id').value = p.id;
+            document.getElementById('pr-mapel').value = p.mapel;
+            document.getElementById('pr-deadline').value = p.deadline;
+            document.getElementById('pr-prioritas').value = p.prioritas;
+            document.getElementById('pr-deskripsi').value = p.deskripsi;
+            document.getElementById('form-pr-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-500"></i> Edit PR';
+            document.getElementById('btn-submit-pr-text').textContent = 'Update PR';
+            document.getElementById('btn-cancel-edit-pr').classList.remove('hidden');
+            updatePrH1Preview(); window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.deletePr = function(id) {
+            showConfirm('Hapus PR', 'Yakin ingin menghapus PR ini?', async () => {
+                appData.pr = (appData.pr || []).filter(p => p.id !== id);
+                await saveData(); renderAdminPrList(); showToast('PR telah dihapus.', 'info');
+            });
+        };
+
+        function renderAdminPrList() {
+            const sorted = [...(appData.pr || [])].sort((a, b) => a.deadline.localeCompare(b.deadline));
+            document.getElementById('admin-pr-total').textContent = `${sorted.length} PR`;
+            document.getElementById('admin-pr-list').innerHTML = sorted.length === 0
+                ? `<p class="text-sm text-slate-400 text-center py-6">Belum ada PR yang tercatat.</p>`
+                : sorted.map(p => `<div class="p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2 mb-1"><span class="text-xs font-bold bg-brand-100 text-brand-700 px-2.5 py-0.5 rounded-full">${escapeHTML(p.mapel)}</span><span class="text-xs font-semibold text-slate-600"><i class="fa-regular fa-calendar mr-1"></i>Deadline: ${formatTanggalSingkat(p.deadline)}</span><span class="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-0.5 rounded-full">Muncul H-1: ${formatTanggalSingkat(addDays(p.deadline, -1))}</span></div><p class="text-sm text-slate-700">${escapeHTML(p.deskripsi)}</p></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="window.editPr('${p.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-brand-50 text-slate-600 hover:text-brand-700 text-xs font-semibold transition">Edit</button><button onclick="window.deletePr('${p.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 text-xs font-semibold transition">Hapus</button></div></div>`).join('');
+        }
+
+        window.setOverrideToNextSchoolDay = function() { document.getElementById('override-date').value = getNextSchoolDateStr(getTomorrowStr()); window.loadOverrideEditor(); };
+        window.loadOverrideEditor = function() {
+            const dateStr = document.getElementById('override-date').value;
+            if (!dateStr) return;
+            const existing = appData.overrides?.[dateStr];
+            if (existing) { document.getElementById('override-note').value = existing.note || ''; overrideDraftItems = JSON.parse(JSON.stringify(existing.items || [])); }
+            else { document.getElementById('override-note').value = ''; overrideDraftItems = (appData.jadwalTetap?.[getHariName(dateStr)] || []).map(it => ({ jam: it.jam, mapel: it.mapel, guru: it.guru || '', badge: '' })); }
+            window.renderOverrideRows();
+        };
+        window.renderOverrideRows = function() {
+            document.getElementById('override-list').innerHTML = overrideDraftItems.length === 0
+                ? `<p class="text-xs text-slate-400 italic py-4 text-center">Belum ada mata pelajaran untuk tanggal ini.</p>`
+                : overrideDraftItems.map((it, idx) => `<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 items-center"><input type="text" value="${escapeHTML(it.jam)}" onchange="window.updateOverrideField(${idx},'jam',this.value)" placeholder="Jam" class="sm:col-span-3 px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"><input type="text" value="${escapeHTML(it.mapel)}" onchange="window.updateOverrideField(${idx},'mapel',this.value)" placeholder="Mata Pelajaran" class="sm:col-span-3 px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"><input type="text" value="${escapeHTML(it.guru)}" onchange="window.updateOverrideField(${idx},'guru',this.value)" placeholder="Keterangan" class="sm:col-span-3 px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"><input type="text" value="${escapeHTML(it.badge || '')}" onchange="window.updateOverrideField(${idx},'badge',this.value)" placeholder="Label (Diubah)" class="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white"><button onclick="window.removeOverrideRow(${idx})" class="sm:col-span-1 p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition"><i class="fa-solid fa-trash-can"></i></button></div>`).join('');
+        };
+        window.updateOverrideField = (idx, field, val) => { overrideDraftItems[idx][field] = val; };
+        window.removeOverrideRow = (idx) => { overrideDraftItems.splice(idx, 1); window.renderOverrideRows(); };
+        window.addOverrideRow = () => { overrideDraftItems.push({ jam: '12.00 - 13.00', mapel: '', guru: '', badge: 'Tambahan' }); window.renderOverrideRows(); };
+        window.saveOverride = async function() {
+            const dateStr = document.getElementById('override-date').value;
+            if (!dateStr) return;
+            if (!appData.overrides) appData.overrides = {};
+            appData.overrides[dateStr] = { note: document.getElementById('override-note').value.trim(), items: overrideDraftItems.filter(it => it.mapel.trim() !== '') };
+            await saveData(); showToast(`Jadwal khusus tanggal ${formatTanggalSingkat(dateStr)} tersimpan!`);
+        };
+        window.resetOverrideDate = function() {
+            const dateStr = document.getElementById('override-date').value;
+            if (!dateStr || !appData.overrides?.[dateStr]) return;
+            showConfirm('Kembalikan ke Jadwal Normal', 'Hapus perubahan khusus pada tanggal ini?', async () => {
+                delete appData.overrides[dateStr]; await saveData(); window.loadOverrideEditor(); showToast('Jadwal dikembalikan ke normal.', 'info');
+            });
+        };
+
+        window.togglePengumumanDate = function() {
+            const tipe = document.getElementById('pengumuman-tipe').value;
+            const wrap = document.getElementById('pengumuman-date-wrap');
+            if (tipe === 'tanggal') { wrap.classList.remove('hidden'); if (!document.getElementById('pengumuman-tanggal').value) document.getElementById('pengumuman-tanggal').value = getNextSchoolDateStr(getTomorrowStr()); }
+            else wrap.classList.add('hidden');
+        };
+        document.getElementById('form-pengumuman').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const judul = document.getElementById('pengumuman-judul').value.trim();
+            const tipe = document.getElementById('pengumuman-tipe').value;
+            const tanggal = tipe === 'tanggal' ? document.getElementById('pengumuman-tanggal').value : '';
+            const isi = document.getElementById('pengumuman-isi').value.trim();
+            if (!judul || !isi) return;
+            if (!appData.pengumuman) appData.pengumuman = [];
+            appData.pengumuman.unshift({ id: 'pg_' + Date.now(), judul, tipe, tanggal, isi });
+            await saveData(); renderAdminPengumumanList(); e.target.reset(); window.togglePengumumanDate(); showToast('Pengumuman berhasil disimpan!');
+        });
+        window.deletePengumuman = async function(id) {
+            appData.pengumuman = (appData.pengumuman || []).filter(p => p.id !== id);
+            await saveData(); renderAdminPengumumanList(); showToast('Pengumuman dihapus.', 'info');
+        };
+        function renderAdminPengumumanList() {
+            document.getElementById('admin-pengumuman-list').innerHTML = (appData.pengumuman || []).length === 0
+                ? `<p class="text-sm text-slate-400 text-center py-4">Belum ada pengumuman.</p>`
+                : appData.pengumuman.map(pg => `<div class="p-3.5 rounded-xl border border-slate-200 flex items-start justify-between gap-3"><div><div class="flex items-center gap-2 mb-0.5"><h4 class="font-bold text-sm text-slate-800">${escapeHTML(pg.judul)}</h4><span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${pg.tipe === 'tanggal' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'}">${pg.tipe === 'tanggal' ? formatTanggalSingkat(pg.tanggal) : 'Semua Hari'}</span></div><p class="text-xs text-slate-600">${escapeHTML(pg.isi)}</p></div><button onclick="window.deletePengumuman('${pg.id}')" class="p-2 text-slate-400 hover:text-red-600 transition"><i class="fa-solid fa-trash-can"></i></button></div>`).join('');
+        }
+
+        window.renderAdminJadwalEditor = function() {
+            const hari = document.getElementById('admin-hari-select').value;
+            document.getElementById('admin-seragam-input').value = appData.seragam?.[hari] || '';
+            document.getElementById('admin-reguler-list').innerHTML = (appData.jadwalTetap?.[hari] || []).map((it, i) => `<div class="flex items-center justify-between bg-slate-50 border border-slate-100 px-3 py-2 rounded-xl text-xs"><div><span class="font-bold text-slate-800">${escapeHTML(it.mapel)}</span><span class="text-slate-500 ml-1">(${escapeHTML(it.jam)})</span></div><button onclick="window.removeReguler('${hari}',${i})" class="text-slate-400 hover:text-red-600 p-1"><i class="fa-solid fa-xmark"></i></button></div>`).join('') || '<p class="text-xs text-slate-400 italic">Kosong</p>';
+            document.getElementById('admin-piket-list').innerHTML = (appData.piket?.[hari] || []).map((nama, i) => `<div class="flex items-center justify-between bg-sky-50 border border-sky-100 px-3 py-2 rounded-xl text-xs"><span class="font-semibold text-slate-700">${escapeHTML(nama)}</span><button onclick="window.removePiket('${hari}',${i})" class="text-slate-400 hover:text-red-600 p-1"><i class="fa-solid fa-xmark"></i></button></div>`).join('') || '<p class="text-xs text-slate-400 italic">Kosong</p>';
+        };
+        window.removeReguler = async (hari, i) => { appData.jadwalTetap[hari].splice(i, 1); await saveData(); window.renderAdminJadwalEditor(); };
+        window.removePiket = async (hari, i) => { appData.piket[hari].splice(i, 1); await saveData(); window.renderAdminJadwalEditor(); };
+        window.saveAdminSeragam = async function() {
+            const hari = document.getElementById('admin-hari-select').value;
+            appData.seragam[hari] = document.getElementById('admin-seragam-input').value.trim();
+            await saveData(); showToast(`Seragam hari ${hari} diperbarui!`);
+        };
+        window.addAdminReguler = async function(e) {
+            e.preventDefault();
+            const hari = document.getElementById('admin-hari-select').value;
+            if (!appData.jadwalTetap[hari]) appData.jadwalTetap[hari] = [];
+            appData.jadwalTetap[hari].push({ jam: document.getElementById('reg-jam').value.trim(), mapel: document.getElementById('reg-mapel').value.trim(), guru: document.getElementById('reg-guru').value.trim() });
+            await saveData(); e.target.reset(); window.renderAdminJadwalEditor(); showToast('Mapel ditambahkan.');
+        };
+        window.addAdminPiket = async function(e) {
+            e.preventDefault();
+            const hari = document.getElementById('admin-hari-select').value;
+            if (!appData.piket[hari]) appData.piket[hari] = [];
+            appData.piket[hari].push(document.getElementById('reg-piket').value.trim());
+            await saveData(); e.target.reset(); window.renderAdminJadwalEditor(); showToast('Petugas piket ditambahkan.');
+        };
+
+        function loadSettingsForm() { document.getElementById('set-nama-kelas').value = appData.settings?.namaKelas || 'XI - TAV A'; }
+        window.saveSettings = async function() {
+            if (!appData.settings) appData.settings = {};
+            appData.settings.namaKelas = document.getElementById('set-nama-kelas').value.trim() || 'XI - TAV A';
+            await saveData(); showToast('Pengaturan berhasil disimpan!');
+        };
+        window.resetAllSampleData = function() {
+            showConfirm('Reset Data Kelas', 'Semua perubahan akan dikembalikan ke data bawaan XI - TAV A. Lanjutkan?', async () => {
+                appData = createDefaultData(); await saveData(); refreshAdminViews(); showToast('Data dikembalikan ke bawaan XI - TAV A.', 'info');
+            });
+        };
+
+        window.renderSiswaView = renderSiswaView;
+        renderSiswaView();
+        initFirebaseFlow();
+    </script>
+</body>
+</html>
